@@ -171,3 +171,32 @@ timeout_sec = 1.0"))))
          (declare (ignore env))
          (ok (typep err 'agent-timeout))
          (ok (stringp (context-status-detail ctx))))))))
+
+;;; #4: a JSON-object model param is stored as its JSON text, so the config
+;;; prints readably and reads back with *READ-EVAL* NIL.
+(deftest config-model-params-stay-readable
+  (let* ((agent (make-cl-stack-code-agent
+                 :command '("true")
+                 :model-params (list (cons "chat_template_kwargs"
+                                           (json:decode "{\"enable_thinking\":true}"))
+                                     (cons "top_k" 20)
+                                     (cons "stop" "END"))))
+         (config (agent-config agent))
+         (text (with-standard-io-syntax (prin1-to-string config))))
+    (ok (equal '(("chat_template_kwargs" . "{\"enable_thinking\":true}")
+                 ("top_k" . 20) ("stop" . "END"))
+               (getf config :model-params)))
+    (ok (equal config (with-standard-io-syntax
+                        (let ((*read-eval* nil)) (read-from-string text)))))
+    (ok (member "chat_template_kwargs={\"enable_thinking\":true}"
+                (cl-stack-code-argv agent "Do." "/w") :test #'equal))))
+
+;;; #10: the result event's "error" text is kept.
+(deftest result-error-kept
+  (let ((ctx (context-from-stream-json
+              (parse-stream-json "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"error\":\"tool crashed: ENOENT\",\"usage\":{\"input_tokens\":1,\"output_tokens\":1,\"cache_read_tokens\":0,\"cache_write_tokens\":0}}")
+              (make-agent-context))))
+    (ok (equal "error_during_execution" (context-status-detail ctx)))
+    (ok (equal "tool crashed: ENOENT" (getf (context-metadata ctx) :result-error))))
+  (let ((ctx (context-from-stream-json (parse-stream-json +stream+) (make-agent-context))))
+    (ok (null (getf (context-metadata ctx) :result-error)))))

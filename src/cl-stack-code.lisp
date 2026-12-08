@@ -137,6 +137,12 @@ task environment."))
 (defmethod agent-version ((agent cl-stack-code-agent))
   (%csc-version agent))
 
+(defun %config-model-params (params)
+  "PARAMS with each value that is not a string, real or symbol as its JSON
+text (as --model-param sends it), so AGENT-CONFIG stays readable data."
+  (loop for (k . v) in params
+        collect (cons k (if (typep v '(or string real symbol)) v (json:encode v)))))
+
 (defmethod agent-config ((agent cl-stack-code-agent))
   (let ((settings (%csc-settings agent)))
     (list :name "cl-stack-code"
@@ -145,7 +151,7 @@ task environment."))
           :max-turns (%csc-max-turns agent)
           :permission-mode (%csc-permission-mode agent)
           :append-system-prompt (%csc-append-system-prompt agent)
-          :model-params (%csc-model-params agent)
+          :model-params (%config-model-params (%csc-model-params agent))
           :settings-json (and settings (json:encode settings))
           :prices (%csc-prices agent))))
 
@@ -206,6 +212,15 @@ tokens; a missing price counts as 0)."
         (* (%count usage "cache_write_tokens") (getf prices :cache-write 0)))
      1000000))
 
+(defun %result-error-text (value)
+  "A result event's \"error\" member as a string, or NIL."
+  (typecase value
+    (string (and (plusp (length value)) value))
+    ((or list vector)
+     (let ((parts (remove-if-not #'stringp (coerce value 'list))))
+       (and parts (format nil "~{~a~^; ~}" parts))))
+    (t nil)))
+
 (defun context-from-stream-json (events context &key prices)
   "Fill CONTEXT from stream-json EVENTS (see the header). → CONTEXT."
   (setf (context-transcript context) events)
@@ -226,6 +241,9 @@ tokens; a missing price counts as 0)."
           (when (integerp turns) (setf (context-turns context) turns))
           (when (stringp text) (setf (context-result-text context) text))
           (when (stringp subtype) (setf (context-status-detail context) subtype))
+          (let ((err (%result-error-text (gethash "error" result))))
+            (when err
+              (setf (getf (context-metadata context) :result-error) err)))
           (setf (context-cost-usd context)
                 (cond ((realp cost) cost)
                       ((and prices (hash-table-p usage)) (usage-cost-usd usage prices))
