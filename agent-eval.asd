@@ -1,5 +1,5 @@
 (defsystem "agent-eval"
-  :version "0.2.0"
+  :version "0.2.1"
   :description "Agent evals on eval-protocol (stack-agent-eval): an agent adapter protocol (cl-stack-code -p first), a Terminal-Bench task loader, task environments on compute-protocol, grading through the task's tests, eval-protocol run records with pass@k, tokens, cost, time and transcripts, and run comparisons"
   :author "egao1980"
   :license "MIT"
@@ -33,7 +33,7 @@
 ;;; podman sessions, :rw mounts, podman cp and podman build
 ;;; (compute-backend-podman 0.3.0, compute-protocol 0.4.0).
 (defsystem "agent-eval/podman"
-  :version "0.2.0"
+  :version "0.2.1"
   :description "agent-eval container environment on compute-protocol's podman backend"
   :author "egao1980"
   :license "MIT"

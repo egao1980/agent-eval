@@ -4,9 +4,11 @@
 ;;;
 ;;; TRIAL-PLIST trial → (:task-id :attempt :agent :agent-version :status
 ;;;   :reward :passed :grade G :input-tokens :cache-tokens :output-tokens
-;;;   :cost-usd :turns :result-text :status-detail :wall-ms :timings
+;;;   :cost-usd :turns :result-text :status-detail :result-error :wall-ms :timings
 ;;;   :started-at :finished-at :directory :error), in this order; G is NIL or
 ;;;   (:reward :rewards :source :exit-code :timed-out-p :duration-ms).
+;;;   :RESULT-ERROR is the agent's own error text (CONTEXT-METADATA
+;;;   :RESULT-ERROR; cl-stack-code's result event "error"), or NIL.
 ;;;   Pure data: strings, numbers, keywords, lists.
 ;;;
 ;;; EV:EVAL-REPORT on an AGENT-EVAL-RUN (a method; eval-protocol's own GF):
@@ -59,6 +61,8 @@
             :turns (c #'context-turns)
             :result-text (c #'context-result-text)
             :status-detail (c #'context-status-detail)
+            :result-error (let ((md (c #'context-metadata)))
+                            (and (listp md) (getf md :result-error)))
             :wall-ms (trial-wall-ms trial)
             :timings (copy-list (trial-timings trial))
             :started-at (trial-started-at trial)
@@ -160,6 +164,8 @@
           (context-turns ctx) (getf plist :turns)
           (context-result-text ctx) (getf plist :result-text)
           (context-status-detail ctx) (getf plist :status-detail)
+          (context-metadata ctx) (let ((e (getf plist :result-error)))
+                                   (and e (list :result-error e)))
           (context-transcript ctx) transcript)
     (make-trial :task-id (getf plist :task-id) :attempt (getf plist :attempt)
                 :agent-name (getf plist :agent) :agent-version (getf plist :agent-version)

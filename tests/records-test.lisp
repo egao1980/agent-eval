@@ -6,7 +6,7 @@
   (let ((p (trial-plist (fake-trial "hello-world" 1 1 :cost 1/100))))
     (ok (equal '(:task-id :attempt :agent :agent-version :status :reward :passed :grade
                  :input-tokens :cache-tokens :output-tokens :cost-usd :turns :result-text
-                 :status-detail :wall-ms :timings :started-at :finished-at :directory :error)
+                 :status-detail :result-error :wall-ms :timings :started-at :finished-at :directory :error)
                (loop for (k nil) on p by #'cddr collect k)))
     (ok (equal "hello-world" (getf p :task-id)))
     (ok (eq :completed (getf p :status)))
@@ -94,3 +94,9 @@
        (let ((g (trial-grade (first (run-trials back)))))
          (ok (typep g 'grade))
          (ok (eq :reward-txt (grade-source g))))))))
+
+(deftest trial-plist-result-error
+  (let* ((trial (fake-trial "hello-world" 1 1))
+         (ctx (trial-context trial)))
+    (setf (context-metadata ctx) (list :result-error "tool crashed"))
+    (ok (equal "tool crashed" (getf (trial-plist trial) :result-error)))))
