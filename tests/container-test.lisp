@@ -108,7 +108,7 @@ name = \"t/built\"
                            (string-right-trim "/\\" (uiop:native-namestring
                                                      (merge-pathnames "logs/" (truename dir)))))
                    (second (member "-v" argv :test #'equal)))))
-      (ok (equal '("--entrypoint" "sleep" "img:1" "infinity") (last argv 4))))))
+      (ok (equal '("--entrypoint" "sleep" "--" "img:1" "infinity") (last argv 5))))))
 
 (deftest container-exec-argv
   (let* ((secret "sk-test-SECRET-0042")
